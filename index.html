@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>失物招領｜校園板</title>
+<!--
+  ============================================================
+  校園板 HTML 雛形（依 Figma「Prototype｜Dcard 版型」）
+  ------------------------------------------------------------
+  這是骨架，不是完成品。你可以改的地方：
+    1. 顏色、字體、間距  → 下面 :root 的 CSS 變數
+    2. 貼文、留言、私訊的文字 → 最下面 <script> 裡的 DATA
+  打開網頁直接就是失物招領的貼文，其他看板點了會跳「非本次展覽之功能」
+  私訊視窗：像 Figma 的 Open overlay，點留言者的頭像打開
+  ============================================================
+-->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- 1. 設計變數（從 Figma 取色） ---------- */
+  :root {
+    --primary: #3f6690;      /* 主色：上方導覽列、選中狀態 */
+    --primary-soft: #ececea; /* 滑過、選中的底色 */
+    --text: #222222;         /* 主要文字 */
+    --text-sub: #7a7a76;     /* 次要文字 */
+    --bg: #eff2f4;           /* 頁面底色 */
+    --card: #ffffff;         /* 內容底色 */
+    --border: #dededa;       /* 分隔線 */
+    --danger: #e5352b;       /* 通知紅點 */
+    --radius: 4px;
+
+    /* 兩欄格線：容器 1040 = 左 240 + 欄距 24 + 中間內容（剩下的寬度） */
+    --container: 1040px;
+    --col-left: 240px;
+    --gap: 24px;
+    --topbar-h: 56px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: inherit;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* ---------- 2. 上方導覽列 TopBar ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: var(--topbar-h);
+    background: var(--primary);
+    color: #fff;
+  }
+  .topbar-inner { 
+    max-width: var(--container);
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 18px;
+    white-space: nowrap;
+    margin-right: auto;
+  }
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: #fff;
+    color: var(--primary);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+  }
+  .breadcrumb {
+    color: rgba(255,255,255,.75);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .search {
+    flex: 1;
+    max-width: 420px;
+    margin: 0 auto;
+    height: 34px;
+    border-radius: 4px;
+    background: rgba(255,255,255,.18);
+    border: 1px solid transparent;
+    color: #fff;
+    padding: 0 12px;
+    font: inherit;
+  }
+  .search:hover {
+    background: rgba(255,255,255,.26);
+  }
+  .search:focus {
+    outline: none;
+    background: #fff;
+    color: var(--text);
+  }
+  .search::placeholder { color: rgba(255,255,255,.75); }
+  .search:focus::placeholder { color: var(--text-sub); }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 4px;
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.15); }
+  .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .stats .icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+  .icon-btn .dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--danger);
+    border: 1.5px solid #fff;
+  }
+  .btn-primary {
+    background: #fff;
+    color: var(--primary);
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #8a8a85;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 500;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .menu-toggle { display: none; } /* 手機版才出現 */
+  .menu-backdrop { display: none; } /* 選單後面的暗色背景，手機版才會用到 */
+
+  /* ---------- 3. 兩欄版面 ---------- */
+  .layout {
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: var(--gap) 16px;
+    display: grid;
+    grid-template-columns: var(--col-left) 1fr;
+    gap: var(--gap);
+    align-items: start;
+  }
+
+  /* 左欄：看板列表 Sidebar */
+  .sidebar {
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--gap));
+    border-radius: var(--radius);
+    padding: 16px 12px;
+  }
+  .me {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .me small {
+    display: block;
+    color: var(--text-sub);
+    font-size: 12px;
+  }
+  .nav-label {
+    color: var(--text-sub);
+    font-size: 12px;
+    padding: 8px;
+  }
+  .nav-group {
+    font-weight: 700;
+    padding: 8px;
+  }
+  .nav-item {
+    display: block;
+    padding: 7px 8px 7px 24px;
+    border-radius: 4px;
+  }
+  .nav-item.top {
+    padding-left: 8px;
+  }
+  .nav-item:hover { background: var(--primary-soft); }
+  .nav-item.active {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  /* 中欄：主要內容 */
+  .main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .title-row h1 {
+    font-size: 20px;
+  }
+  .title-row small {
+    color: var(--text-sub);
+    font-size: 12px;
+  }
+  .tabs {
+    display: flex;
+    gap: 18px;
+  }
+  .tab {
+    padding: 4px 0;
+    color: var(--text-sub);
+    font-size: 14px;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    color: var(--text);
+    font-weight: 700;
+    border-bottom-color: var(--primary);
+  }
+
+  /* ---------- 4. 元件：貼文列 PostCard ---------- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  #postDetail { padding: 24px; }
+  #postDetail .post-title { font-size: 22px; }
+  #postDetail .post-body { font-size: 16px; line-height: 1.8; margin-bottom: 20px; }
+  .post-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-sub);
+    margin-bottom: 10px;
+  }
+  .meta b {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .meta .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+  .post-body {
+    line-height: 1.7;
+    margin-bottom: 12px;
+    white-space: pre-line;
+  }
+  .post-foot {
+    display: flex; 
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tag {
+    color: var(--text-sub);
+    font-size: 13px;
+  }
+  .stats {
+    display: flex;
+    gap: 14px;
+    color: var(--text-sub);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* 留言 CommentRow */
+  .comments {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .comment {
+    display: flex;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .comment:last-child {
+    border-bottom: none;
+  }
+  .comment .avatar {
+    cursor: pointer;
+  }  /* 點頭像開私訊 */
+  .comment-main {
+    flex: 1;
+  }
+  .comment-main .meta {
+    margin-bottom: 4px;
+  }
+
+  .comment-main p { font-size: 15px; line-height: 1.6; }
+  .floor { color: var(--text-sub); }  /* 樓層 B1、B2⋯ */
+
+  /* ---------- 5. 私訊視窗（Figma 的 Overlay） ---------- */
+  /* --chat-offset：私訊框離視窗邊緣的距離，想再往內就調大 */
+  :root { --chat-offset: 24px; }
+  .chat-window {
+    position: fixed;
+    right: var(--chat-offset);
+    bottom: var(--chat-offset);
+    width: 330px;
+    height: 470px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+    z-index: 30;
+    box-shadow: 0 12px 32px rgba(27,34,51,.18);
+  }
+  .chat-window.open {
+    display: flex;
+  }
+  /* 手機版彈窗後面的暗色背景（桌機不顯示） */
+  .chat-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(27,34,51,.45);
+    z-index: 25;
+    display: none;
+  }
+  .chat-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+  }
+  .chat-head .close {
+    margin-left: auto;
+    font-size: 18px;
+  }
+  .chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bubble {
+    max-width: 80%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    line-height: 1.5;
+  }
+  .bubble.received {
+    background: var(--bg);
+    align-self: flex-start;
+  }
+  .bubble.sent {
+    background: var(--primary);
+    color: #fff;
+    align-self: flex-end;
+  }
+  .chat-input {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .chat-input input {
+    flex: 1;
+    height: 36px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    padding: 0 12px;
+    font: inherit;
+  }
+
+  /* ---------- 5b. 通知🔔／私訊💬 面板 ---------- */
+  /* 電腦：按鈕下方的小下拉框；手機：從右邊滑出（見下面手機版） */
+  .panel {
+    position: fixed;
+    top: calc(var(--topbar-h) + 8px);
+    right: max(16px, calc((100vw - var(--container)) / 2 + 16px));
+    width: 320px;
+    max-height: 70vh;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px rgba(27,34,51,.18);
+    z-index: 28;
+    display: none;
+  }
+  .panel.open {
+    display: block;
+  }
+  .panel-head {
+    padding: 12px 16px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-item:last-child {
+    border-bottom: none;
+  }
+  .panel-item:hover {
+    background: var(--bg);
+  }
+  .panel-item small {
+    display: block;
+    color: var(--text-sub);
+    font-size: 12px;
+  }
+  .panel-empty {
+    padding: 24px 16px;
+    color: var(--text-sub);
+    text-align: center;
+  }
+
+  /* ---------- 5c. 「非本次展覽之功能」提示 ---------- */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 80px;
+    transform: translateX(-50%);
+    background: rgba(27,34,51,.9);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 4px;
+    font-size: 13px;
+    z-index: 40;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+  }
+  .toast.show {
+    opacity: 1;
+  }
+
+  /* 點輸入框跳出來的問題選項 */
+  .chat-input input { cursor: pointer; }
+  .chat-input input:focus { outline: none; border-color: var(--primary); }  /* 點下去是藍框，跟搜尋框一樣 */
+  .chat-options {
+    display: none;
+    flex-direction: column;
+    border-top: 1px solid var(--border);
+    max-height: 60%;
+    overflow-y: auto;
+  }
+  .chat-options.open { display: flex; }
+  .chat-option {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.5;
+    flex-shrink: 0;
+  }
+  .chat-option:hover { background: var(--primary-soft); }
+  .chat-option:last-child { border-bottom: none; }
+  .chat-option.asked { color: var(--text-sub); }  /* 問過的變灰，還是可以再問 */
+
+  /* ---------- 7. 手機版（觀眾掃 QR Code 多半用手機） ---------- */
+  @media (max-width: 768px) {
+    .layout {
+      grid-template-columns: 1fr; 
+      padding: 12px;
+    }
+    .search, .breadcrumb, .btn-primary span { display: none; }
+    /* 漢堡按鈕：讓 ☰ 在圓框正中間 */
+    .menu-toggle {
+      display: grid;
+      place-items: center;
+      line-height: 1;
+      font-size: 18px;
+    }
+    .topbar-inner {
+      gap: 8px;
+      padding: 0 12px;
+    }
+    /* 左欄變成抽屜 */
+    .sidebar {
+      position: fixed;
+      top: var(--topbar-h);
+      left: 0;
+      bottom: 0;
+      width: 260px;
+      border-radius: 0;
+      background: var(--card);                    /* 抽屜的白底 */
+      border-right: 1px solid var(--border);
+      box-shadow: 4px 0 16px rgba(27,34,51,.12);  /* 右邊一點陰影，跟後面內容分開 */
+      z-index: 15;
+      transform: translateX(-100%);
+      transition: transform .2s;
+      overflow-y: auto;
+    }
+    .sidebar.open { transform: none; }
+    .sidebar:not(.open) { box-shadow: none; }  /* 收起來時不要在畫面左邊露出陰影 */
+    /* 選單打開時，後面內容變暗；點暗的地方就關掉選單 */
+    .menu-backdrop {
+      position: fixed;
+      top: var(--topbar-h);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(27,34,51,.45);
+      z-index: 14;
+      display: none;
+    }
+    .menu-backdrop.open { display: block; }
+    .post-title { font-size: 17px; }
+    /* 「全部看板」這類標題列往右一點，跟卡片裡的文字比較對齊；想再往右就調大 8px */
+    .title-row { padding: 0 8px; flex-wrap: wrap; gap: 8px; }  /* 太擠時分類按鈕換到下一行 */
+    .tab { white-space: nowrap; }  /* 按鈕裡的字不要斷成兩行 */
+    /* 私訊：置中的浮空小彈窗，寬約螢幕 90%、高約 65%，背景變暗 */
+    :root { --chat-offset: 16px; }
+    .chat-window {
+      left: 5vw;
+      right: auto;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+      width: 90vw;
+      height: 65vh;
+    }
+    .chat-backdrop.open { display: block; }
+    /* 通知／私訊面板：從右邊滑出 */
+    .panel {
+      display: block;
+      top: var(--topbar-h);
+      right: 0;
+      bottom: 0;
+      width: 85vw;
+      max-height: none;
+      border-radius: 0;
+      transform: translateX(100%);
+      transition: transform .2s;
+    }
+    .panel:not(.open) { box-shadow: none; }  /* 收起來時不要露出陰影 */
+    .panel.open { transform: none; }
+  }
+
+  /* ---------- 8. 進場動畫（網頁打開時播一次） ----------
+     順序：① 上方導覽列落下 → ② 左欄滑入 → ③ 中間內容從深處出來
+     animation 後面的數字：第一個是「播多久」，第二個是「等多久才開始」
+     想看慢一點就把數字調大；整段刪掉就沒有動畫 */
+  @keyframes fromTop   { from { transform: translateY(-100%); } }
+  @keyframes fromLeft  { from { transform: translateX(-120%); opacity: 0; } }
+  @keyframes fromDeep  { from { transform: scale(.5);         opacity: 0; } }  /* .5 越小，感覺從越深的地方出來 */
+
+  .topbar         { animation: fromTop   .6s 0s  cubic-bezier(.2,.8,.2,1) backwards; }
+  .sidebar        { animation: fromLeft  .7s .5s cubic-bezier(.2,.8,.2,1) backwards; }
+  /* 一定要寫 .layout > .main：裡面還有別的 .main，只寫 .main 會重複縮放好幾次 */
+  .layout > .main { animation: fromDeep  .8s 1s  cubic-bezier(.2,.8,.2,1) backwards;
+                    transform-origin: 50% 40vh; }  /* 從畫面中間偏上的位置放大 */
+
+  /* 手機版：左欄收在 ☰ 裡，所以上方落下後就直接換中間出來 */
+  @media (max-width: 768px) {
+    .sidebar        { animation: none; }
+    .layout > .main { animation-delay: .5s; }
+  }
+  /* 觀眾的裝置如果設定「減少動態效果」，就不播動畫，直接顯示 */
+  @media (prefers-reduced-motion: reduce) {
+    .topbar, .sidebar, .layout > .main { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 上方導覽列 ===== -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <button class="icon-btn menu-toggle" id="menuToggle" aria-label="看板選單"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="#" onclick="goPost(event)"><span class="brand-logo">校</span>校園板 <span class="breadcrumb" id="breadcrumb">/ 失物招領</span></a>
+    <input class="search" placeholder="搜尋貼文、二手物品⋯">
+    <button class="icon-btn" aria-label="訊息" onclick="togglePanel('dmPanel')"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg><span class="dot" id="dmPanelDot" style="display:none"></span></button>
+    <button class="icon-btn" aria-label="通知" onclick="togglePanel('notifPanel')"><svg class="icon" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span class="dot" id="notifPanelDot"></span></button>
+    <button class="btn-primary" data-na>＋<span> 發文</span></button>
+    <div class="avatar" data-na style="cursor:pointer;background:#3f7f7c">我</div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ===== 左欄：看板 ===== -->
+  <div class="menu-backdrop" id="menuBackdrop" onclick="closeMenu()"></div>
+  <nav class="sidebar" id="sidebar">
+    <div class="me"><div class="avatar" style="background:#3f7f7c">吳</div><div><b>吳所謂</b><small>國立成功大學</small></div></div>
+    <div class="nav-label">看板</div>
+    <div class="nav-group">⌄ 二手板</div>
+    <a class="nav-item" href="#" data-na>二手買賣</a>
+    <a class="nav-item active" href="#" onclick="goPost(event)">失物招領</a>
+    <a class="nav-item" href="#" data-na>徵求物品</a>
+    <a class="nav-item" href="#" data-na>租借物品</a>
+    <a class="nav-item" href="#" data-na>出清</a>
+    <div class="nav-group">⌄ 即時熱門</div>
+    <a class="nav-item" href="#" data-na>工作</a>
+    <a class="nav-item" href="#" data-na>感情</a>
+    <a class="nav-item" href="#" data-na>閒聊</a>
+  </nav>
+
+  <!-- ===== 主要內容 ===== -->
+  <main class="main">
+
+    <!-- 失物招領貼文 -->
+    <section class="main">
+      <article class="card" id="postDetail"></article>
+      <div class="title-row">
+        <h1 style="font-size:16px" id="commentCount">全部留言</h1>
+        <div class="tabs"><button class="tab active">最新留言</button><button class="tab" data-na>熱門討論</button></div>
+      </div>
+      <div class="comments" id="commentList"></div>
+    </section>
+
+  </main>
+
+</div>
+
+<!-- ===== 通知🔔 面板、私訊💬 列表（內容在 DATA.notifications / DATA.chat / DATA.answers） ===== -->
+<div class="panel" id="notifPanel"><div class="panel-head">通知</div><div id="notifList"></div></div>
+<div class="panel" id="dmPanel"><div class="panel-head">私訊</div><div id="dmList"></div></div>
+
+<!-- ===== 「非本次展覽之功能」提示（文字在 DATA.notAvailableText） ===== -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== 私訊視窗 ===== -->
+<div class="chat-backdrop" id="chatBackdrop" onclick="closeChat()"></div>
+<div class="chat-window" id="chatWindow">
+  <div class="chat-head"><span class="avatar" id="chatAvatar">?</span><span id="chatName">私訊</span><button class="close" onclick="closeChat()">×</button></div>
+  <div class="chat-body" id="chatBody"></div>
+  <div class="chat-options" id="chatOptions"></div>
+  <div class="chat-input">
+    <input id="chatText" placeholder="點這裡選擇要問的問題" readonly onclick="toggleOptions()">
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DATA：網頁上所有文字都在這裡改
+   目前是 Figma 裡的暫用內容，之後換成同學給的對話和文本
+   ============================================================ */
+const DATA = {
+  // 點到不是這次展覽要用的按鈕時，下方跳出的提示文字
+  notAvailableText: "非本次展覽之功能",
+
+  // 失物招領貼文
+  post: {
+    title: "救命！！有人撿到隨身碟嗎?", author: "吳所謂", time: "2026/12/28 07:25",
+    body: "如題，今天下午就要報告了，但是隨身碟不見了，目前還不確定掉在哪裡，也不確定是在哪裡弄掉的，如果有人最近有撿到隨身碟的話，可以在底下留言嗎？拜託了大家！！",
+    tag: "#失物招領", likes: 12,
+  },
+
+  // 留言；點頭像會打開跟這個人的私訊（回答寫在下面的 answers）
+  comments: [
+    { name: "林芷妍", time: "", text: "ㄊ", likes: 10 },
+    { name: "陳凱勳", time: "", text: "我禮拜三下午在系館二樓有看到一個銀色的隨身碟，不知道是不是你的", likes: 4 },
+    { name: "Kevin Wu", time: "", text: "@許哲宇 你昨天不是也有撿到東西", likes: 12 },
+    { name: "林昱廷", time: "", text: "推", likes: 1 },
+    { name: "蔡佳穎", time: "", text: "你禮拜三不是有跟我們一起去吃午餐嗎？你想想吃完飯之後去了哪裡", likes: 2 },
+    { name: "張宥翔", time: "", text: "昨天下午在總圖三樓有看到黑色的，旁邊好像還有一條藍色帶子", likes: 3 },
+    { name: "Emily Chen", time: "", text: "幫推 希望找得到🥹", likes: 11 },
+    { name: "王子維", time: "", text: "星期三中午在系館一樓聖誕樹旁邊有看到一個黑色的，放在飲水機上了", likes: 1 },
+    { name: "李詠晴", time: "", text: "@徐子涵 來看", likes: 6 },
+    { name: "謝承恩", time: "", text: "期末弄丟隨身碟真的會瘋掉", likes: 1 },
+    { name: "吳冠霖", time: "", text: "我記得禮拜三下午四點左右，系館二樓靠窗的桌上有一個黑色隨身碟，還有掛繩，後來有人拿去系辦了。", likes: 2 },
+    { name: "黃品瑄", time: "", text: "印象中你那天上完課還有回宿舍拿東西，你要不要再翻一下書包", likes: 13 },
+    { name: "Jason Lin", time: "", text: "星期四早上在系館二樓靠窗那邊看到一個黑色的，上面沒有掛繩", likes: 13 },
+    { name: "鄭宇傑", time: "", text: "@陳彥廷 你看是不是你說的那個", likes: 2 },
+    { name: "周庭瑜", time: "", text: "我朋友星期三下午在總圖撿到一個有藍色掛繩的隨身碟，說要拿去服務台", likes: 7 },
+    { name: "許雅涵", time: "", text: "推推推！", likes: 2 },
+    { name: "曾祐祐", time: "", text: "禮拜三四點多經過系館二樓在大教室有看到一個黑色的，但後來好像被清潔阿姨收走了喔。", likes: 13 },
+    { name: "Cindy Huang", time: "", text: "前幾天在宿舍交誼廳有看到一個藍色隨身碟，上面掛的是紅色吊飾", likes: 1 },
+    { name: "徐睿哲", time: "", text: "星期三下午有人在系館一樓問這是不是別人的隨身碟，好像是黑色的", likes: 3 },
+    { name: "劉語恩", time: "", text: "我星期三下午在系館二樓有看到藍色掛繩的隨身碟，但印象中是白色的，放在講台電腦旁邊", likes: 7 },
+  ],
+
+  // 通知🔔：type 是 "reply"（點了去貼文）；私訊的通知會在對方回覆時自動加進來，不用寫在這裡
+  // ⚠️ 下面的名字和文字是暫用的，請改成你要的
+  notifications: [
+    { type: "reply", name: "陳凱勳", text: "回覆了你的貼文" },
+    { type: "reply", name: "張宥翔", text: "回覆了你的貼文" },
+  ],
+
+  // 私訊💬：點輸入框會跳出選項，選了就送出
+  chat: {
+    open: "你好，想要問隨身碟相關問題",  // 第一個選項
+    notice: "嗨你有新的私訊進來喔",       // 對方回覆、你沒在看時，🔔 出現的文字
+    // 打完招呼後的選項；key 要對應下面 answers 裡的欄位
+    questions: [
+      { key: "color", text: "那支是什麼顏色的呀？" },
+      { key: "cap",   text: "蓋子長什麼樣子？" },
+      { key: "strap", text: "上面有掛繩或吊飾嗎？" },
+      { key: "where", text: "你是在哪裡看到的？大概什麼時候？" },
+    ],
+  },
+
+  // 每個人的回答；name 要跟留言的名字一模一樣
+  // [ ] 裡一個 "" 就是一個訊息泡泡，會一則一則跳出來；hello 是打招呼後的第一句
+  answers: [
+    // ===== 有看到隨身碟的人 =====
+
+    // ★ 正確答案：紅黑色 Kingston，有吊飾、沒有掛繩。個性：話少，想到什麼補一句
+    { name: "Jason Lin",
+      hello: ["嗨", "你問"],
+      color: ["黑的", "欸不對，前面有一截是紅的"],
+      cap:   ["紅色那截就是", "用推的，我手賤推了兩下", "拔不下來"],
+      strap: ["沒有掛繩", "但是尾巴那個洞有掛一個吊飾"],
+      where: ["星期四早上，系館二樓靠窗那張桌子", "我去佔位子，結果它先佔了"] },
+
+    // 個性：趕圖趕到恍神
+    { name: "陳凱勳",
+      hello: ["嗨嗨", "希望是你的那支"],
+      color: ["銀色，整支都是", "會反光，我是被閃到才注意到的"],
+      cap:   ["沒有蓋子欸", "就一片銀銀的"],
+      strap: ["沒看到有掛東西"],
+      where: ["禮拜三下午，系館二樓", "幾點我真的想不起來，那天趕圖趕到失去時間觀念"] },
+
+    // 個性：自認是偵探
+    { name: "張宥翔",
+      hello: ["來了", "你問，我昨天看得很仔細"],
+      color: ["黑色", "從頭黑到尾"],
+      cap:   ["有蓋子，整個拔起來那種", "就是買來第二天會不見的那種"],
+      strap: ["旁邊有一條藍色帶子", "依我判斷是一組的"],
+      where: ["昨天下午，總圖三樓", "我本來是去念書的，結果都在看別人的隨身碟"] },
+
+    // 個性：好心但越想越不放心
+    { name: "王子維",
+      hello: ["你好你好", "我是把它放飲水機上的那個"],
+      color: ["黑色的"],
+      cap:   ["啊這個我沒仔細看", "我那時候手上還有便當"],
+      strap: ["好像沒有欸"],
+      where: ["星期三中午，系館一樓聖誕樹旁邊", "我怕它被踩到，就放到飲水機上了", "現在想想，放飲水機上好像也沒有比較安全"] },
+
+    // 個性：做事仔細，像在做筆錄
+    { name: "吳冠霖",
+      hello: ["在", "我記得滿清楚的，你問"],
+      color: ["全黑", "沒有其他顏色"],
+      cap:   ["有，拔的那種", "蓋得好好的，主人應該滿愛惜的"],
+      strap: ["有掛繩，這點我確定"],
+      where: ["禮拜三下午四點左右，系館二樓靠窗的桌上", "後來有人拿去系辦了"] },
+
+    // 個性：幫朋友傳話，資訊量很有限
+    { name: "周庭瑜",
+      hello: ["可以啊，不過是我朋友撿到的", "我盡量幫你回想"],
+      color: ["朋友沒講欸", "只一直跟我講那條掛繩是藍色的"],
+      cap:   ["這我真的不知道", "我朋友形容東西的能力就到掛繩為止"],
+      strap: ["有！藍色掛繩！", "這題我會"],
+      where: ["星期三下午在總圖撿到的", "說要拿去服務台"] },
+
+    // 個性：愛聊，什麼都能扯兩句
+    { name: "曾祐祐",
+      hello: ["哈囉哈囉", "你還沒找到喔，好慘"],
+      color: ["黑色"],
+      cap:   ["沒蓋子，頭直接露在外面", "看起來滿冷的"],
+      strap: ["沒注意到耶"],
+      where: ["禮拜三四點多，系館二樓大教室", "後來好像被清潔阿姨收走了，阿姨動作比我快"] },
+
+    // 個性：看東西只看好不好看
+    { name: "Cindy Huang",
+      hello: ["Hi～", "問吧問吧"],
+      color: ["藍色！", "滿好看的那種藍"],
+      cap:   ["有蓋子，可以拔下來"],
+      strap: ["有一個紅色吊飾", "我就是因為吊飾才多看兩眼的"],
+      where: ["宿舍交誼廳，前幾天的事", "哪一天我搞混了，期末每天都長一樣"] },
+
+    // 個性：先聲明不負責
+    { name: "徐睿哲",
+      hello: ["你說", "先講喔，我只看到一下下"],
+      color: ["好像是黑的", "不敢保證"],
+      cap:   ["有蓋子，拿的那個人還整個拔下來給大家看", "很像在叫賣"],
+      strap: ["沒注意到"],
+      where: ["星期三下午，系館一樓", "有人拿著到處問是誰的，問到我的時候我只會搖頭"] },
+
+    // 個性：記性普通但很誠懇
+    { name: "劉語恩",
+      hello: ["可以呀", "但我記性普普，你多包涵"],
+      color: ["印象中是白色的"],
+      cap:   ["這個沒看清楚，抱歉"],
+      strap: ["有，藍色掛繩", "這個我很確定"],
+      where: ["星期三下午，系館二樓", "放在講台電腦旁邊，感覺是報告完忘記拿走的"] },
+
+    // ===== 沒有看到隨身碟的人 =====
+    // 不管觀眾選哪一題，都照 all 的順序一次回一組，講完就停在最後一組
+
+    // 個性：念你但很罩的朋友（對應林時嬌的足跡：週三午餐後去找書）
+    { name: "蔡佳穎",
+      hello: ["你終於想到要問我了", "說吧"],
+      all: [
+        ["隨身碟我沒看到啦", "但禮拜三中午，你跟時嬌不是都有來新園吃飯嗎"],
+        ["時嬌吃完才說簡報的圖少了來源", "然後就說要先去找書"],
+        ["從那邊開始想啊", "找完書之後時嬌又去了哪裡？"],
+        ["我知道的就這些了", "找到記得請我喝飲料"],
+      ] },
+
+    // 個性：對自己的記憶沒信心
+    { name: "黃品瑄",
+      hello: ["喔喔好", "但我不一定幫得上忙"],
+      all: [
+        ["隨身碟我沒看到", "只記得你那天好像有回宿舍拿東西"],
+        ["還是那是別天？", "期末的記憶不能信"],
+        ["書包翻過了嗎", "夾層也翻一下"],
+        ["我真的只知道這樣了QQ"],
+      ] },
+
+    { name: "Kevin Wu",
+      hello: ["yo"],
+      all: [
+        ["我自己沒看到", "是許哲宇昨天好像撿到什麼，我才標的"],
+        ["許哲宇還沒理我"],
+        ["搞不好撿到的是雨傘"],
+        ["幫不上了，加油bro"],
+      ] },
+
+    { name: "鄭宇傑",
+      hello: ["嗨，怎麼了"],
+      all: [
+        ["我沒看到欸", "是陳彥廷好像有提過，我才標的"],
+        ["細節我不知道，我只負責標人"],
+        ["陳彥廷回訊息都要三天，你要有心理準備"],
+        ["真的沒了，祝你好運"],
+      ] },
+
+    { name: "李詠晴",
+      hello: ["哈囉"],
+      all: [
+        ["我沒看到欸，我是標徐子涵來看熱鬧的"],
+        ["不是，是來幫忙看"],
+        ["不過徐子涵到現在也還沒來"],
+        ["你加油，報告順利"],
+      ] },
+
+    { name: "林芷妍",
+      hello: ["嗨！"],
+      all: [
+        ["隨身碟我沒看到，對不起", "那個ㄊ是我手滑，本來要打推"],
+        ["這題我也不知道，再對不起一次"],
+        ["你再問下去我會更對不起"],
+        ["不然我再幫你推一次，這次會打對"],
+      ] },
+
+    // 個性：能少打一個字就少打一個字
+    { name: "林昱廷",
+      hello: ["嗯"],
+      all: [
+        ["沒看到"],
+        ["真的沒看到"],
+        ["我只是路過"],
+        ["推"],
+      ] },
+
+    { name: "Emily Chen",
+      hello: ["嗨嗨🥹"],
+      all: [
+        ["我沒有看到欸", "但我有很認真幫你祈禱🥹"],
+        ["這題我也不知道"],
+        ["你有備份嗎", "好我不問了"],
+        ["一定會找到的🥹"],
+      ] },
+
+    { name: "謝承恩",
+      hello: ["我懂你"],
+      all: [
+        ["我沒看到，我是來哀悼的"],
+        ["我上學期也掉過一支，裡面是期末報告"],
+        ["後來在洗衣機裡找到"],
+        ["所以你要不要也看一下洗衣機"],
+      ] },
+
+    { name: "許雅涵",
+      hello: ["來了來了"],
+      all: [
+        ["我沒看到，但我幫你推了三次"],
+        ["推推推，就是三次的意思"],
+        ["你的貼文現在很上面，放心"],
+        ["有需要我可以再推"],
+      ] },
+  ],
+};
+
+/* ============================================================
+   以下是畫面邏輯，通常不用改
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const first = name => name.slice(0, 1);
+/* 頭像顏色：依名字固定配一個顏色，想換色就改這裡 */
+const avatarColors = ["#b5654a", "#5f7f5a", "#4f6d8c", "#a0793a", "#7b5d7a", "#3f7f7c", "#8c4a55", "#6b6b66"];
+const colorOf = name => avatarColors[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % avatarColors.length];
+const avatar = (name, more = "") => `<span class="avatar" style="background:${colorOf(name)}" ${more}>${first(name)}</span>`;
+/* 愛心和留言的小圖示 */
+const heart = `<svg class="icon" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z"/></svg>`;
+const talkIcon = `<svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>`;
+
+function renderPost() {
+  const p = DATA.post;
+  $("postDetail").innerHTML = `
+    <div class="post-title">${p.title}</div>
+    <div class="meta">${avatar(p.author)}<b>${p.author}</b>${p.time}</div>
+    <p class="post-body">${p.body}</p>
+    <div class="post-foot"><span class="tag">${p.tag}</span><span class="stats"><span>${heart}${p.likes}</span><span>${talkIcon}${DATA.comments.length}</span></span></div>`;
+  $("commentCount").textContent = `全部留言 (${DATA.comments.length})`;
+  $("commentList").innerHTML = DATA.comments.map((c, i) => `
+    <div class="comment">
+      ${avatar(c.name, `onclick="openChat('${c.name}')" title="私訊 ${c.name}"`)}
+      <div class="comment-main"><div class="meta"><b>${c.name}</b><span class="floor">B${i + 1}</span>${c.time}</div><p>${c.text}</p></div>
+      <span class="stats"><span>${heart}${c.likes}</span></span>
+    </div>`).join("");
+}
+
+/* 通知🔔／私訊💬 面板：點按鈕打開或關起來，打開後紅點消失 */
+function renderPanels() {
+  $("notifList").innerHTML = DATA.notifications.length
+    ? DATA.notifications.map(n => `
+      <button class="panel-item" onclick="${n.type === "dm" ? `openChat('${n.name}')` : `goPost(event)`}">
+        ${avatar(n.name)}<span><b>${n.name}</b> ${n.text}</span>
+      </button>`).join("")
+    : `<div class="panel-empty">目前沒有通知</div>`;
+  $("dmList").innerHTML = talks.length
+    ? talks.map(t => `
+      <button class="panel-item" onclick="openChat('${t.name}')">
+        ${avatar(t.name)}<span><b>${t.name}</b><small>${t.bubbles[t.bubbles.length - 1].text}</small></span>
+      </button>`).join("")
+    : `<div class="panel-empty">還沒有任何私訊</div>`;
+}
+function togglePanel(id) {
+  const wasOpen = $(id).classList.contains("open");
+  closePanels();
+  if (!wasOpen) { $(id).classList.add("open"); $(id + "Dot").style.display = "none"; }
+}
+function closePanels() { document.querySelectorAll(".panel").forEach(p => p.classList.remove("open")); }
+// 回到貼文最上面，順便把打開的面板和選單收起來
+function goPost(e) { e.preventDefault(); closePanels(); closeMenu(); window.scrollTo(0, 0); }
+// 點面板和按鈕以外的地方，面板會關起來
+document.addEventListener("click", e => { if (!e.target.closest(".panel, .icon-btn")) closePanels(); });
+
+/* 私訊
+   talks：有聊過天的人（一開始是空的），你傳出訊息後才把這個人加進來
+   ※ 只存在這次瀏覽，重新整理網頁就會回到空的 */
+const talks = [];
+let chatWith = null; // 現在打開的是跟誰的對話
+
+// openChat("名字")：打開跟這個人的對話，接上之前聊過的內容
+function openChat(name) {
+  closePanels();
+  chatWith = name || null;
+  const t = talks.find(x => x.name === name);
+  const bubbles = t ? t.bubbles : [];
+  $("chatName").textContent = name || "私訊";
+  $("chatAvatar").textContent = name ? first(name) : "訊";
+  $("chatAvatar").style.background = name ? colorOf(name) : "";
+  $("chatBody").innerHTML = bubbles.length
+    ? bubbles.map(b => `<div class="bubble ${b.from === "me" ? "sent" : "received"}">${b.text}</div>`).join("")
+    : `<p style="color:var(--text-sub);text-align:center;margin-top:40px">還沒有任何對話<br>點下面的輸入框，選一個問題開始</p>`;
+  $("chatWindow").classList.add("open");
+  $("chatBackdrop").classList.add("open");
+  $("chatOptions").classList.remove("open");
+  updateInput();
+  $("chatBody").scrollTop = 1e9;
+}
+function closeChat() { $("chatWindow").classList.remove("open"); $("chatBackdrop").classList.remove("open"); }
+
+/* 問題選項：還沒打招呼時只有第一句，打過招呼後換成 DATA.chat.questions */
+function toggleOptions() {
+  const talk = talks.find(x => x.name === chatWith);
+  if (talk && talk.typing) return; // 等對方講完
+  renderOptions();
+  $("chatOptions").classList.toggle("open");
+  $("chatBody").scrollTop = 1e9;
+}
+function renderOptions() {
+  const talk = talks.find(x => x.name === chatWith);
+  const list = talk ? DATA.chat.questions : [{ key: "open", text: DATA.chat.open }];
+  $("chatOptions").innerHTML = list.map(q => `
+    <button class="chat-option ${talk && talk.asked.includes(q.key) ? "asked" : ""}" onclick="ask('${q.key}')">${q.text}</button>`).join("");
+}
+function ask(key) {
+  let talk = talks.find(x => x.name === chatWith);
+  if (!talk) { // 第一次傳訊息給這個人，把他加到私訊列表最上面
+    talk = { name: chatWith, bubbles: [], asked: [], count: 0, typing: false };
+    talks.unshift(talk);
+    $("chatBody").innerHTML = ""; // 清掉「還沒有任何對話」
+  }
+  const q = DATA.chat.questions.find(x => x.key === key);
+  const text = q ? q.text : DATA.chat.open;
+  if (q && !talk.asked.includes(key)) talk.asked.push(key);
+  talk.bubbles.push({ from: "me", text });
+  $("chatBody").insertAdjacentHTML("beforeend", `<div class="bubble sent">${text}</div>`);
+  $("chatOptions").classList.remove("open");
+  $("chatBody").scrollTop = 1e9;
+  renderPanels();
+  const a = DATA.answers.find(x => x.name === talk.name) || {};
+  let reply = a.hello;
+  if (q) reply = a[key] || (a.all && a.all[Math.min(talk.count++, a.all.length - 1)]); // all：問第幾次就回第幾組
+  replyLater(talk, reply || []);
+}
+
+/* 對方回覆：一則一則跳出來，字越多等越久（最短 0.9 秒、最長 2.2 秒）
+   如果你當下沒在看跟他的對話，💬 會出現紅點，🔔 也會多一則通知 */
+function replyLater(talk, lines) {
+  talk.typing = lines.length > 0;
+  updateInput();
+  if (!lines.length) return;
+  const [text, ...rest] = lines;
+  setTimeout(() => {
+    talk.bubbles.push({ from: "them", text });
+    talks.splice(talks.indexOf(talk), 1); talks.unshift(talk); // 有新訊息的人移到列表最上面
+    const watching = chatWith === talk.name && $("chatWindow").classList.contains("open");
+    if (watching) {
+      $("chatBody").insertAdjacentHTML("beforeend", `<div class="bubble received">${text}</div>`);
+      $("chatBody").scrollTop = 1e9;
+    } else {
+      // 同一個人的私訊通知只留最新一則
+      DATA.notifications = DATA.notifications.filter(n => !(n.type === "dm" && n.name === talk.name));
+      DATA.notifications.unshift({ type: "dm", name: talk.name, text: DATA.chat.notice });
+      $("dmPanelDot").style.display = "";
+      $("notifPanelDot").style.display = "";
+    }
+    renderPanels();
+    replyLater(talk, rest);
+  }, Math.min(2200, 900 + text.length * 50));
+}
+/* 對方打字時，輸入框顯示「對方正在輸入」，先不能選下一題 */
+function updateInput() {
+  const talk = talks.find(x => x.name === chatWith);
+  $("chatText").placeholder = talk && talk.typing ? "對方正在輸入⋯" : "點這裡選擇要問的問題";
+}
+
+/* 「非本次展覽之功能」：HTML 裡有加 data-na 的東西，點了都會跳出這個提示
+   想讓別的按鈕也這樣，就在它的標籤裡加上 data-na */
+let toastTimer;
+function notAvailable() {
+  $("toast").textContent = DATA.notAvailableText;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 1800); // 1.8 秒後消失
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-na]")) { e.preventDefault(); notAvailable(); }
+});
+
+/* 手機版選單：打開／關掉時，暗色背景跟著一起 */
+$("menuToggle").onclick = () => {
+  const open = $("sidebar").classList.toggle("open");
+  $("menuBackdrop").classList.toggle("open", open);
+};
+function closeMenu() { $("sidebar").classList.remove("open"); $("menuBackdrop").classList.remove("open"); }
+
+renderPost(); renderPanels();
+</script>
+</body>
+</html>
